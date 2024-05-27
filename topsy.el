@@ -76,6 +76,7 @@ within.  Intended as a simple alternative to
     (magit-section-mode . topsy--magit-section)
     (org-mode . (lambda ()
                   "topsy: Please use package `org-sticky-header' for Org mode"))
+    (python-mode . topsy--python)
     (nil . topsy--beginning-of-defun))
   "Alist mapping major modes to functions.
 Each function provides the sticky header string in a mode.  The
@@ -152,6 +153,45 @@ Return non-nil if the minor mode is enabled."
                           while parent-section
                           do (setf current-section parent-section)))
 	(string-join strings " « ")))))
+
+(cl-defun topsy--beginning-of-defun-lineage
+    (&key (name-fn (lambda () (buffer-substring (point) (pos-eol))))
+          (up-fn #'beginning-of-defun))
+  "Return a header line showing the lineage of `beginning-of-defun'.
+NAME-FN returns the string at each definition.  UP-FN moves up in
+the tree."
+  (cl-macrolet ((movesp (form)
+                  (let ((pos-var (gensym "pos-var")))
+                    `(let ((,pos-var (point)))
+                       ,form
+                       (/= ,pos-var (point))))))
+    (when (> (window-start) 1)
+      (save-excursion
+        (goto-char (window-start))
+        (cl-loop collect (funcall name-fn)
+                 into strings
+                 while (movesp (funcall up-fn))
+                 finally return (string-join strings " ‹ "))))))
+
+(defun topsy--python ()
+  "Return a header line for a Python buffer."
+  (declare-function python-imenu--get-defun-type-name "python")
+  (declare-function python-nav-backward-up-list "python")
+  (topsy--beginning-of-defun-lineage
+   :up-fn (lambda ()
+            (back-to-indentation)
+            (python-nav-backward-up-list))
+   :name-fn (lambda ()
+              (unless (cadr (python-imenu--get-defun-type-name))
+                ;; `beginning-of-defun' behaves differently depending on whether
+                ;; point is already at the beginning of the defun: if not, it moves
+                ;; back to it; if so, it moves to the previous definition.  There
+                ;; seems to be no "at definition's first line" predicate, so we
+                ;; test whether Imenu can get the definition type and name on the
+                ;; current line: if not, we need to call `beginning-of-defun'.
+                (beginning-of-defun))
+              (font-lock-ensure (point) (pos-eol))
+              (cadr (python-imenu--get-defun-type-name)))))
 
 ;;;; Footer
 
