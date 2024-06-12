@@ -182,16 +182,27 @@ the tree."
             (back-to-indentation)
             (python-nav-backward-up-list))
    :name-fn (lambda ()
-              (unless (cadr (python-imenu--get-defun-type-name))
-                ;; `beginning-of-defun' behaves differently depending on whether
-                ;; point is already at the beginning of the defun: if not, it moves
-                ;; back to it; if so, it moves to the previous definition.  There
-                ;; seems to be no "at definition's first line" predicate, so we
-                ;; test whether Imenu can get the definition type and name on the
-                ;; current line: if not, we need to call `beginning-of-defun'.
-                (beginning-of-defun))
-              (font-lock-ensure (point) (pos-eol))
-              (cadr (python-imenu--get-defun-type-name)))))
+              ;; TODO: Handle nested functions.
+              (let ((regexp (eval-when-compile
+                              (require 'python)
+                              (python-rx line-start (* space) (group defun)
+                                         (+ sp-bsnl)
+                                         (group symbol-name)))))
+                (if (looking-at regexp)
+                    (progn
+                      (font-lock-ensure (point) (pos-eol))
+                      (when (looking-at regexp)
+                        (concat (match-string 1) " " (match-string 2))))
+                  ;; `beginning-of-defun' behaves differently depending on whether
+                  ;; point is already at the beginning of the defun: if not, it moves
+                  ;; back to it; if so, it moves to the previous definition.  There
+                  ;; seems to be no "at definition's first line" predicate, so we
+                  ;; test whether Imenu can get the definition type and name on the
+                  ;; current line: if not, we need to call `beginning-of-defun'.
+                  (beginning-of-defun)
+                  (font-lock-ensure (point) (pos-eol))
+                  (when (looking-at regexp)
+                    (concat (match-string 1) " " (match-string 2))))))))
 
 ;;;; Footer
 
