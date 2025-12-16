@@ -52,7 +52,7 @@
 
 (defconst topsy-header-line-format
   '(:eval (list (propertize " " 'display '((space :align-to 0)))
-                (funcall topsy-fn)))
+                (replace-regexp-in-string "%" "%%%%" (funcall topsy-fn))))
   "The header line format used by `topsy-mode'.")
 (put 'topsy-header-line-format 'risky-local-variable t)
 
