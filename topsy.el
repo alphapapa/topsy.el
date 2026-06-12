@@ -83,6 +83,31 @@ nil key defines the default function."
   :type '(alist :key-type symbol
                 :value-type function))
 
+(defface topsy-separator
+  '((t :inherit shadow :weight normal))
+  "Face applied to `topsy-line-separator' between context lines."
+  :group 'topsy)
+
+(defcustom topsy-extra-lines nil
+  "Number of additional context lines to append to the sticky header."
+  :type '(integer :tag "Extra lines")
+  :group 'topsy)
+
+(defcustom topsy-line-separator "  >  "
+  "String placed between context lines when `topsy-extra-lines' > 0."
+  :type 'string
+  :group 'topsy)
+
+(defface topsy-line-number
+  '((t :inherit font-lock-builtin-face :weight bold))
+  "Face for the numeric prefix shown before each context line if enabled."
+  :group 'topsy)
+
+(defcustom topsy-show-line-numbers nil
+  "Prefix each context line with its position number."
+  :type 'boolean
+  :group 'topsy)
+
 ;;;; Commands
 
 ;;;###autoload
@@ -119,7 +144,28 @@ Return non-nil if the minor mode is enabled."
       (goto-char (window-start))
       (beginning-of-defun)
       (font-lock-ensure (point) (pos-eol))
-      (buffer-substring (point) (pos-eol)))))
+      (let ((lines (list (buffer-substring (point) (pos-eol)))))
+        (when (> topsy-extra-lines 0)
+          (cl-loop repeat topsy-extra-lines
+                   do (forward-line 1)
+                   until (eobp)
+                   do (skip-chars-forward " \t")
+                   do (font-lock-ensure (point) (pos-eol))
+                   do (push (buffer-substring (point) (pos-eol)) lines)))
+        (let ((ordered (nreverse lines)))
+          (if (cdr ordered)
+              (string-join
+               (if topsy-show-line-numbers
+                   (cl-loop for line in ordered
+                            for n from 1
+                            collect (concat
+                                     (propertize (number-to-string n)
+                                                 'face 'topsy-line-number)
+                                     " "
+                                     line))
+                 ordered)
+               (propertize topsy-line-separator 'face 'topsy-separator))
+            (car ordered)))))))
 
 (declare-function magit-current-section "magit-section" nil t)
 (declare-function magit-section-ident "magit-section" nil t)
